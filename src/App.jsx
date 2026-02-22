@@ -102,6 +102,7 @@ function App() {
       const quitPrize = currentLevel > 0 ? levels[10 - currentLevel].amount : '0 €';
       setPrize(quitPrize);
       setGameState('lost');
+      localStorage.removeItem('millionaire-game');
     }
   };
 
