@@ -21,6 +21,8 @@ function App() {
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [answerStatus, setAnswerStatus] = useState(null); // 'checking', 'correct', 'wrong'
   const [isGameOver, setIsGameOver] = useState(false);
+  const [lifelines, setLifelines] = useState({ fiftyFifty: true, skip: true });
+  const [hiddenAnswers, setHiddenAnswers] = useState([]);
 
   const startGame = () => {
     const shuffled = [...questionsData].sort(() => 0.5 - Math.random());
@@ -38,6 +40,38 @@ function App() {
     setSelectedAnswer(null);
     setAnswerStatus(null);
     setIsGameOver(false);
+    setLifelines({ fiftyFifty: true, skip: true });
+    setHiddenAnswers([]);
+  };
+
+  const handleFiftyFifty = () => {
+    if (!lifelines.fiftyFifty || selectedAnswer !== null || isGameOver) return;
+    
+    const currentQuestion = questions[currentLevel];
+    const wrongAnswers = currentQuestion.shuffledAnswers
+      .map((a, i) => ({ ...a, originalIndex: i }))
+      .filter(a => !a.correct);
+    
+    const toHide = wrongAnswers
+      .sort(() => 0.5 - Math.random())
+      .slice(0, 2)
+      .map(a => a.originalIndex);
+    
+    setHiddenAnswers(toHide);
+    setLifelines(prev => ({ ...prev, fiftyFifty: false }));
+  };
+
+  const handleSkip = () => {
+    if (!lifelines.skip || selectedAnswer !== null || isGameOver) return;
+    
+    setLifelines(prev => ({ ...prev, skip: false }));
+    if (currentLevel === 9) {
+      setGameState('won');
+      setPrize(levels[0].amount);
+    } else {
+      setCurrentLevel(prev => prev + 1);
+      setHiddenAnswers([]);
+    }
   };
 
   const handleAnswer = (answer, index) => {
@@ -96,12 +130,38 @@ function App() {
     <div className="min-h-screen bg-slate-900 text-white flex flex-col items-center p-4">
       <div className="w-full max-w-6xl flex flex-col md:flex-row gap-8 mt-12">
         <div className="flex-1 flex flex-col justify-center">
+          <div className="flex justify-center gap-4 mb-8">
+            <button 
+              onClick={handleFiftyFifty}
+              disabled={!lifelines.fiftyFifty || selectedAnswer !== null}
+              className={`px-6 py-3 rounded-full font-bold border-2 transition-all ${
+                lifelines.fiftyFifty 
+                  ? 'border-blue-500 text-blue-500 hover:bg-blue-500 hover:text-white' 
+                  : 'border-slate-600 text-slate-600 line-through cursor-not-allowed'
+              }`}
+            >
+              50:50
+            </button>
+            <button 
+              onClick={handleSkip}
+              disabled={!lifelines.skip || selectedAnswer !== null}
+              className={`px-6 py-3 rounded-full font-bold border-2 transition-all ${
+                lifelines.skip 
+                  ? 'border-blue-500 text-blue-500 hover:bg-blue-500 hover:text-white' 
+                  : 'border-slate-600 text-slate-600 line-through cursor-not-allowed'
+              }`}
+            >
+              Preskoči
+            </button>
+          </div>
+
           <div className="bg-slate-800 p-8 rounded-lg shadow-xl mb-8 border border-slate-700">
             <h2 className="text-2xl mb-10 text-center min-h-[64px] flex items-center justify-center">
               {currentQuestion?.question}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {currentQuestion?.shuffledAnswers.map((answer, index) => {
+                const isHidden = hiddenAnswers.includes(index);
                 let btnClass = "bg-slate-700 hover:bg-slate-600 border-slate-600";
                 
                 if (selectedAnswer === index) {
@@ -116,11 +176,17 @@ function App() {
                   <button 
                     key={index}
                     onClick={() => handleAnswer(answer, index)}
-                    disabled={selectedAnswer !== null}
-                    className={`${btnClass} p-4 rounded-lg text-left border-2 transition-all duration-300 flex items-center`}
+                    disabled={selectedAnswer !== null || isHidden}
+                    className={`${btnClass} p-4 rounded-lg text-left border-2 transition-all duration-300 flex items-center ${
+                      isHidden ? 'opacity-0 cursor-default pointer-events-none' : ''
+                    }`}
                   >
-                    <span className="text-yellow-500 font-bold mr-4 text-xl">{String.fromCharCode(65 + index)}:</span>
-                    <span className="text-lg">{answer.text}</span>
+                    {!isHidden && (
+                      <>
+                        <span className="text-yellow-500 font-bold mr-4 text-xl">{String.fromCharCode(65 + index)}:</span>
+                        <span className="text-lg">{answer.text}</span>
+                      </>
+                    )}
                   </button>
                 );
               })}
