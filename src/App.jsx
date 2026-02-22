@@ -25,6 +25,37 @@ function App() {
   const [hiddenAnswers, setHiddenAnswers] = useState([]);
   const [questionPool, setQuestionPool] = useState([]);
 
+  useEffect(() => {
+    const savedGame = localStorage.getItem('millionaire-game');
+    if (savedGame) {
+      const parsed = JSON.parse(savedGame);
+      setGameState(parsed.gameState);
+      setCurrentLevel(parsed.currentLevel);
+      setQuestions(parsed.questions);
+      setPrize(parsed.prize);
+      setLifelines(parsed.lifelines);
+      setQuestionPool(parsed.questionPool);
+      setIsGameOver(parsed.isGameOver);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (gameState === 'playing') {
+      const stateToSave = {
+        gameState,
+        currentLevel,
+        questions,
+        prize,
+        lifelines,
+        questionPool,
+        isGameOver
+      };
+      localStorage.setItem('millionaire-game', JSON.stringify(stateToSave));
+    } else if (gameState === 'start') {
+      localStorage.removeItem('millionaire-game');
+    }
+  }, [gameState, currentLevel, questions, prize, lifelines, questionPool, isGameOver]);
+
   const startGame = () => {
     const shuffled = [...questionsData].sort(() => 0.5 - Math.random());
     const selected = shuffled.slice(0, 10).map(q => {
