@@ -18,7 +18,9 @@ function App() {
   const [gameState, setGameState] = useState('start'); // start, playing, won, lost
   const [currentLevel, setCurrentLevel] = useState(0);
   const [questions, setQuestions] = useState([]);
-  const [prize, setPrize] = useState('0 €');
+  const [selectedAnswer, setSelectedAnswer] = useState(null);
+  const [answerStatus, setAnswerStatus] = useState(null); // 'checking', 'correct', 'wrong'
+  const [isGameOver, setIsGameOver] = useState(false);
 
   const startGame = () => {
     const shuffled = [...questionsData].sort(() => 0.5 - Math.random());
@@ -33,53 +35,113 @@ function App() {
     setCurrentLevel(0);
     setGameState('playing');
     setPrize('0 €');
+    setSelectedAnswer(null);
+    setAnswerStatus(null);
+    setIsGameOver(false);
   };
 
-  if (gameState === 'start') {
+  const handleAnswer = (answer, index) => {
+    if (selectedAnswer !== null || isGameOver) return;
+
+    setSelectedAnswer(index);
+    setAnswerStatus('checking');
+
+    setTimeout(() => {
+      if (answer.correct) {
+        setAnswerStatus('correct');
+        setTimeout(() => {
+          if (currentLevel === 9) {
+            setGameState('won');
+            setPrize(levels[0].amount);
+          } else {
+            setCurrentLevel(prev => prev + 1);
+            setSelectedAnswer(null);
+            setAnswerStatus(null);
+          }
+        }, 1500);
+      } else {
+        setAnswerStatus('wrong');
+        setIsGameOver(true);
+        const safePrize = currentLevel >= 4 ? '5.000 €' : '0 €';
+        setPrize(safePrize);
+        setTimeout(() => {
+          setGameState('lost');
+        }, 2000);
+      }
+    }, 1000);
+  };
+
+  if (gameState === 'start' || gameState === 'won' || gameState === 'lost') {
     return (
       <div className="min-h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-4">
-        <h1 className="text-5xl font-bold mb-8 text-center text-yellow-500">Tko želi biti milijunaš?</h1>
+        <h1 className="text-5xl font-bold mb-8 text-center text-yellow-500">
+          {gameState === 'won' ? 'Čestitamo!' : gameState === 'lost' ? 'Kraj igre' : 'Tko želi biti milijunaš?'}
+        </h1>
+        {gameState !== 'start' && (
+          <div className="text-2xl mb-8">Osvojili ste: <span className="text-yellow-500 font-bold">{prize}</span></div>
+        )}
         <button 
           onClick={startGame}
           className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-full text-2xl transition-all transform hover:scale-105"
         >
-          Pokreni igru
+          {gameState === 'start' ? 'Pokreni igru' : 'Igraj ponovo'}
         </button>
       </div>
     );
   }
 
+  const currentQuestion = questions[currentLevel];
+
   return (
     <div className="min-h-screen bg-slate-900 text-white flex flex-col items-center p-4">
-      <div className="w-full max-w-6xl flex flex-col md:flex-row gap-8">
-        <div className="flex-1">
-          {/* Question area will go here */}
-          <div className="bg-slate-800 p-8 rounded-lg shadow-xl mb-8">
-            <h2 className="text-2xl mb-6">{questions[currentLevel]?.question}</h2>
+      <div className="w-full max-w-6xl flex flex-col md:flex-row gap-8 mt-12">
+        <div className="flex-1 flex flex-col justify-center">
+          <div className="bg-slate-800 p-8 rounded-lg shadow-xl mb-8 border border-slate-700">
+            <h2 className="text-2xl mb-10 text-center min-h-[64px] flex items-center justify-center">
+              {currentQuestion?.question}
+            </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {questions[currentLevel]?.shuffledAnswers.map((answer, index) => (
-                <button 
-                  key={index}
-                  className="bg-slate-700 hover:bg-slate-600 p-4 rounded text-left border border-slate-600 transition-colors"
-                >
-                  <span className="text-yellow-500 font-bold mr-2">{String.fromCharCode(65 + index)}:</span>
-                  {answer.text}
-                </button>
-              ))}
+              {currentQuestion?.shuffledAnswers.map((answer, index) => {
+                let btnClass = "bg-slate-700 hover:bg-slate-600 border-slate-600";
+                
+                if (selectedAnswer === index) {
+                  if (answerStatus === 'checking') btnClass = "bg-yellow-600 border-yellow-400";
+                  else if (answerStatus === 'correct') btnClass = "bg-green-600 border-green-400";
+                  else if (answerStatus === 'wrong') btnClass = "bg-red-600 border-red-400";
+                } else if (answerStatus === 'wrong' && answer.correct) {
+                  btnClass = "bg-green-600 border-green-400";
+                }
+
+                return (
+                  <button 
+                    key={index}
+                    onClick={() => handleAnswer(answer, index)}
+                    disabled={selectedAnswer !== null}
+                    className={`${btnClass} p-4 rounded-lg text-left border-2 transition-all duration-300 flex items-center`}
+                  >
+                    <span className="text-yellow-500 font-bold mr-4 text-xl">{String.fromCharCode(65 + index)}:</span>
+                    <span className="text-lg">{answer.text}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        <div className="w-full md:w-64 bg-slate-800 p-4 rounded-lg shadow-xl">
-          <div className="space-y-1">
-            {levels.map((level) => (
+        <div className="w-full md:w-80 bg-slate-800 p-6 rounded-lg shadow-xl border border-slate-700">
+          <div className="space-y-2">
+            {[...levels].map((level) => (
               <div 
                 key={level.id}
-                className={`flex justify-between p-2 rounded ${
-                  level.id === currentLevel + 1 ? 'bg-yellow-600 font-bold' : ''
-                } ${level.safe ? 'text-blue-400' : ''}`}
+                className={`flex justify-between px-4 py-2 rounded-md transition-all ${
+                  level.id === currentLevel + 1 
+                    ? 'bg-yellow-600 text-white font-bold scale-105 shadow-lg' 
+                    : level.safe 
+                      ? 'text-blue-400 font-semibold' 
+                      : 'text-slate-400'
+                }`}
               >
-                <span>{level.id}</span>
+                <span className="w-8 text-yellow-500">{level.id}</span>
                 <span>{level.amount}</span>
               </div>
             ))}
