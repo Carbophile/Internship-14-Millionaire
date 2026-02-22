@@ -21,8 +21,9 @@ function App() {
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [answerStatus, setAnswerStatus] = useState(null); // 'checking', 'correct', 'wrong'
   const [isGameOver, setIsGameOver] = useState(false);
-  const [lifelines, setLifelines] = useState({ fiftyFifty: true, skip: true });
+  const [lifelines, setLifelines] = useState({ fiftyFifty: true, skip: true, replace: true });
   const [hiddenAnswers, setHiddenAnswers] = useState([]);
+  const [questionPool, setQuestionPool] = useState([]);
 
   const startGame = () => {
     const shuffled = [...questionsData].sort(() => 0.5 - Math.random());
@@ -34,14 +35,43 @@ function App() {
       };
     });
     setQuestions(selected);
+    setQuestionPool(shuffled.slice(10));
     setCurrentLevel(0);
     setGameState('playing');
     setPrize('0 €');
     setSelectedAnswer(null);
     setAnswerStatus(null);
     setIsGameOver(false);
-    setLifelines({ fiftyFifty: true, skip: true });
+    setLifelines({ fiftyFifty: true, skip: true, replace: true });
     setHiddenAnswers([]);
+  };
+
+  const handleReplace = () => {
+    if (!lifelines.replace || selectedAnswer !== null || isGameOver) return;
+    
+    const newQuestionData = questionPool[0];
+    const answers = newQuestionData.answers.map((text, index) => ({ text, correct: index === newQuestionData.correct }));
+    const newQuestion = {
+      ...newQuestionData,
+      shuffledAnswers: answers.sort(() => 0.5 - Math.random())
+    };
+
+    const updatedQuestions = [...questions];
+    updatedQuestions[currentLevel] = newQuestion;
+    
+    setQuestions(updatedQuestions);
+    setQuestionPool(prev => prev.slice(1));
+    setLifelines(prev => ({ ...prev, replace: false }));
+    setHiddenAnswers([]);
+  };
+
+  const handleQuit = () => {
+    if (selectedAnswer !== null || isGameOver) return;
+    if (window.confirm('Jeste li sigurni da želite odustati?')) {
+      const quitPrize = currentLevel > 0 ? levels[10 - currentLevel].amount : '0 €';
+      setPrize(quitPrize);
+      setGameState('lost');
+    }
   };
 
   const handleFiftyFifty = () => {
@@ -153,9 +183,27 @@ function App() {
             >
               Preskoči
             </button>
+            <button 
+              onClick={handleReplace}
+              disabled={!lifelines.replace || selectedAnswer !== null}
+              className={`px-6 py-3 rounded-full font-bold border-2 transition-all ${
+                lifelines.replace 
+                  ? 'border-blue-500 text-blue-500 hover:bg-blue-500 hover:text-white' 
+                  : 'border-slate-600 text-slate-600 line-through cursor-not-allowed'
+              }`}
+            >
+              Zamijeni
+            </button>
           </div>
 
-          <div className="bg-slate-800 p-8 rounded-lg shadow-xl mb-8 border border-slate-700">
+          <div className="bg-slate-800 p-8 rounded-lg shadow-xl mb-8 border border-slate-700 relative">
+            <button 
+              onClick={handleQuit}
+              disabled={selectedAnswer !== null}
+              className="absolute top-4 right-4 text-slate-500 hover:text-red-500 transition-colors font-semibold"
+            >
+              Odustani
+            </button>
             <h2 className="text-2xl mb-10 text-center min-h-[64px] flex items-center justify-center">
               {currentQuestion?.question}
             </h2>
