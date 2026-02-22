@@ -14,30 +14,25 @@ const levels = [
   { id: 1, amount: '100 €' },
 ];
 
-function App() {
-  const [gameState, setGameState] = useState('start'); // start, playing, won, lost
-  const [currentLevel, setCurrentLevel] = useState(0);
-  const [questions, setQuestions] = useState([]);
-  const [selectedAnswer, setSelectedAnswer] = useState(null);
-  const [answerStatus, setAnswerStatus] = useState(null); // 'checking', 'correct', 'wrong'
-  const [isGameOver, setIsGameOver] = useState(false);
-  const [lifelines, setLifelines] = useState({ fiftyFifty: true, skip: true, replace: true });
-  const [hiddenAnswers, setHiddenAnswers] = useState([]);
-  const [questionPool, setQuestionPool] = useState([]);
+const getSavedState = () => {
+  const saved = localStorage.getItem('millionaire-game');
+  return saved ? JSON.parse(saved) : null;
+};
 
-  useEffect(() => {
-    const savedGame = localStorage.getItem('millionaire-game');
-    if (savedGame) {
-      const parsed = JSON.parse(savedGame);
-      setGameState(parsed.gameState);
-      setCurrentLevel(parsed.currentLevel);
-      setQuestions(parsed.questions);
-      setPrize(parsed.prize);
-      setLifelines(parsed.lifelines);
-      setQuestionPool(parsed.questionPool);
-      setIsGameOver(parsed.isGameOver);
-    }
-  }, []);
+function App() {
+  const saved = getSavedState();
+  
+  const [gameState, setGameState] = useState(saved?.gameState || 'start');
+  const [currentLevel, setCurrentLevel] = useState(saved?.currentLevel || 0);
+  const [questions, setQuestions] = useState(saved?.questions || []);
+  const [prize, setPrize] = useState(saved?.prize || '0 €');
+  const [lifelines, setLifelines] = useState(saved?.lifelines || { fiftyFifty: true, skip: true, replace: true });
+  const [questionPool, setQuestionPool] = useState(saved?.questionPool || []);
+  const [isGameOver, setIsGameOver] = useState(saved?.isGameOver || false);
+
+  const [selectedAnswer, setSelectedAnswer] = useState(null);
+  const [answerStatus, setAnswerStatus] = useState(null);
+  const [hiddenAnswers, setHiddenAnswers] = useState([]);
 
   useEffect(() => {
     if (gameState === 'playing') {
@@ -153,6 +148,7 @@ function App() {
             setCurrentLevel(prev => prev + 1);
             setSelectedAnswer(null);
             setAnswerStatus(null);
+            setHiddenAnswers([]);
           }
         }, 1500);
       } else {
@@ -162,6 +158,7 @@ function App() {
         setPrize(safePrize);
         setTimeout(() => {
           setGameState('lost');
+          localStorage.removeItem('millionaire-game');
         }, 2000);
       }
     }, 1000);
